@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="/qt/qml/threads">/home/akhamees/Documents/iti_summer_live/Qt/threads/build/Desktop_Qt_6_10_2-Debug/threads</file>
+
+  </qresource>
+</RCC>

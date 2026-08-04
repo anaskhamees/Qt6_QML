@@ -1,0 +1,16 @@
+--bare
+-I
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug
+-I
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/hello_translation
+-I
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug
+-I
+/home/akhamees/Qt/6.10.2/gcc_64/qml
+--resource
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/.qt/rcc/qmake_hello_translation.qrc
+--resource
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/.qt/rcc/apphello_translation_raw_qml_0.qrc
+--resource
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/.qt/rcc/apphello_translation_translations.qrc
+/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/Main.qml

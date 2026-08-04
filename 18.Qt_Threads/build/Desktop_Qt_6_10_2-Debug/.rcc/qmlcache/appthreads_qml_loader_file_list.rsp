@@ -1,0 +1,5 @@
+--resource
+/home/akhamees/Documents/iti_summer_live/Qt/threads/build/Desktop_Qt_6_10_2-Debug/.qt/rcc/qmake_threads.qrc
+--resource
+/home/akhamees/Documents/iti_summer_live/Qt/threads/build/Desktop_Qt_6_10_2-Debug/.qt/rcc/appthreads_raw_qml_0.qrc
+/qt/qml/threads/Main.qml

@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/qt/qml/hello_translation/i18n">
+    <file alias="qml_ar.qm">/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/qml_ar.qm</file>
+    <file alias="qml_en.qm">/home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/qml_en.qm</file>
+  </qresource>
+</RCC>
+

@@ -1,0 +1,2 @@
+set(__QT_DEPLOY_TARGET_appthreads_FILE /home/akhamees/Documents/iti_summer_live/Qt/threads/build/Desktop_Qt_6_10_2-Debug/appthreads)
+set(__QT_DEPLOY_TARGET_appthreads_TYPE EXECUTABLE)
