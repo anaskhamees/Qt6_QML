@@ -1,9 +1,0 @@
-module hello_translation
-linktarget apphello_translationplugin
-optional plugin apphello_translationplugin
-classname hello_translationPlugin
-typeinfo apphello_translation.qmltypes
-prefer :/qt/qml/hello_translation/
-Main 254.0 Main.qml
-depends QtQuick
-

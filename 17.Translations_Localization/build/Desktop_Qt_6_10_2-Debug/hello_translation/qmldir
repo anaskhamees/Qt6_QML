@@ -1,6 +1,0 @@
-module hello_translation
-typeinfo apphello_translation.qmltypes
-prefer :/qt/qml/hello_translation/
-Main 254.0 Main.qml
-depends QtQuick
-

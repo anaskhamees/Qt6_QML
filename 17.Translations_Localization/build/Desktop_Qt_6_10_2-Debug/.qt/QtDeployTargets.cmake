@@ -1,2 +1,0 @@
-set(__QT_DEPLOY_TARGET_apphello_translation_FILE /home/akhamees/Documents/iti_summer_live/Qt/hello_translation/build/Desktop_Qt_6_10_2-Debug/apphello_translation)
-set(__QT_DEPLOY_TARGET_apphello_translation_TYPE EXECUTABLE)

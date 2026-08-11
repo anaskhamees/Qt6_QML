@@ -1,6 +1,0 @@
-module threads
-typeinfo appthreads.qmltypes
-prefer :/qt/qml/threads/
-Main 254.0 Main.qml
-depends QtQuick
-
