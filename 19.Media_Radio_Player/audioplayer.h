@@ -166,6 +166,7 @@ private:
     QString m_currentEpisodeTitle;
 
     void setSource(const QUrl &audioSource);
+    QString localFileTitle() const;
     void clearMediaMetaData();
 
     void previousRadio();

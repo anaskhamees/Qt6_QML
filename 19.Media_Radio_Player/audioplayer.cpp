@@ -2,6 +2,7 @@
 #include <QLoggingCategory>
 #include <QMediaMetaData>
 #include <QDir>
+#include <QFileInfo>
 Q_LOGGING_CATEGORY(mediaPlayer,"app.mediaPlayer")
 
 AudioPlayer::AudioPlayer(QObject *parent): QObject{parent}
@@ -64,6 +65,11 @@ AudioPlayer::AudioPlayer(QObject *parent): QObject{parent}
             [this](){
                 QMediaMetaData metaData=m_mediaPlayer->metaData();
                 m_audioTitle=metaData.stringValue(QMediaMetaData::Title);
+                // many files (e.g. converted from video) have no tags at all:
+                // show the file name instead of an empty title
+                if(m_audioTitle.isEmpty()){
+                    m_audioTitle=localFileTitle();
+                }
                 m_audioAuthor=metaData.stringValue(QMediaMetaData::ContributingArtist);
                 m_audioAlbum=metaData.stringValue(QMediaMetaData::AlbumTitle);
                 m_audioType=metaData.stringValue(QMediaMetaData::Genre);
@@ -649,4 +655,14 @@ void AudioPlayer::setPodcastMode(bool podcast_mode){
         emit currentEpisodeChanged();
     }
     emit podcastModeChanged();
+}
+
+// File name without folder and extension, for local files without a Title tag.
+// Empty in radio/podcast mode (they have their own title).
+QString AudioPlayer::localFileTitle() const{
+    if(m_isRadioMode || m_isPodcastMode ||
+        m_currentPlaylistIndex<0 || m_currentPlaylistIndex>=m_playlist.size()){
+        return QString();
+    }
+    return QFileInfo(m_playlist[m_currentPlaylistIndex]).completeBaseName();
 }
