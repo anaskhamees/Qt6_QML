@@ -5,6 +5,7 @@
 #include <QtQml/qqml.h>
 #include<QMediaPlayer>
 #include <QAudioOutput>
+#include <QTimer>
 class AudioPlayer : public QObject
 {
     Q_OBJECT
@@ -25,7 +26,7 @@ class AudioPlayer : public QObject
     //3.Local PlayList
     Q_PROPERTY(QStringList playlist  READ getPlaylist NOTIFY playlistChanged)
     Q_PROPERTY(int currentPlaylistIndex READ
-                   getCurrentPlaylistIndex NOTIFY CurrentPlaylistIndexChanged)
+                   getCurrentPlaylistIndex NOTIFY currentPlaylistIndexChanged)
 
     //4.Audio MetaData
     Q_PROPERTY(QString audioTitle  READ  getAudioTitle  NOTIFY metaDataChanged)
@@ -44,6 +45,16 @@ class AudioPlayer : public QObject
 
     Q_PROPERTY(QString currentRadioStationCountry READ getCurrentStationCountry
                 NOTIFY currentRadioStationCountryChanged)
+    Q_PROPERTY(QStringList radioCategories READ
+                getRadioCategories NOTIFY radioStationsChanged)
+    Q_PROPERTY(QString currentRadioCategory READ
+                getCurrentRadioCategory NOTIFY currentRadioCategoryChanged)
+    //Podcast
+    Q_PROPERTY(bool isPodcastMode READ getPodcastMode NOTIFY podcastModeChanged)
+    Q_PROPERTY(QString currentPodcastName READ
+                getCurrentPodcastName NOTIFY currentEpisodeChanged)
+    Q_PROPERTY(QString currentEpisodeTitle READ
+                getCurrentEpisodeTitle NOTIFY currentEpisodeChanged)
     Q_PROPERTY(bool radioReconnecting READ
                 getRadioReconnectingState NOTIFY radioReconnectingStateChanged)
 
@@ -76,6 +87,12 @@ public:
     QString getCurrentRadioStationName() const;
     bool getRadioReconnectingState() const;
     QString getCurrentStationCountry() const;
+    QStringList getRadioCategories() const;
+    QString getCurrentRadioCategory() const;
+    //podcast
+    bool getPodcastMode() const;
+    QString getCurrentPodcastName() const;
+    QString getCurrentEpisodeTitle() const;
 /*=============== Setters ===============*/
     void setPosition(qint64 position_ms);
     void setMuteState(bool mute_state);
@@ -86,11 +103,20 @@ public:
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();
     Q_INVOKABLE void loadFolder(const QString&folder_path);
-    Q_INVOKABLE QString formatTime(qint64 ms);
+    Q_INVOKABLE QString formatTime(qint64 ms) const;
 
     //radio
     Q_INVOKABLE void playRadioStation(int radio_station_index);
     Q_INVOKABLE void addRadioStation(const QString &name,const QString& url);
+    // stations of one category; each map also carries "index",
+    // its position in radioStations, to pass to playRadioStation()
+    Q_INVOKABLE QVariantList stationsInCategory(const QString &category) const;
+
+    //podcast: 'episodes' is PodcastManager.episodes, so next/previous
+    // can move through the same list
+    Q_INVOKABLE void playPodcastEpisode(const QVariantList &episodes,
+                                        int episode_index,
+                                        const QString &podcast_name);
 
 
 signals:
@@ -100,7 +126,7 @@ signals:
     void muteStateChanged();
     void volumeChanged();
     void playlistChanged();
-    void CurrentPlaylistIndexChanged();
+    void currentPlaylistIndexChanged();
     void metaDataChanged();
     void errorOccurred();
 
@@ -109,6 +135,9 @@ signals:
     void currentRadioStationNameChanged();
     void radioReconnectingStateChanged();
     void currentRadioStationCountryChanged();
+    void currentRadioCategoryChanged();
+    void podcastModeChanged();
+    void currentEpisodeChanged();
 private:
     QMediaPlayer* m_mediaPlayer;
     QAudioOutput* m_audioOutput;
@@ -127,12 +156,34 @@ private:
     int m_currentStationIndex=-1;
     bool m_radioReconnecting=false;
     QString m_currentRadioStationCountry;
+    QString m_currentRadioCategory;
 
-    void setSource(const QString audioSource);
+    //podcast
+    bool m_isPodcastMode=false;
+    QVariantList m_podcastEpisodes;
+    int m_currentEpisodeIndex=-1;
+    QString m_currentPodcastName;
+    QString m_currentEpisodeTitle;
+
+    void setSource(const QUrl &audioSource);
     void clearMediaMetaData();
 
-     void previousRadio();
-     void nextRadio();
+    void previousRadio();
+    void nextRadio();
+    int findStationInCategory(int from, int step) const;
+
+    void nextEpisode();
+    void previousEpisode();
+    void setPodcastMode(bool podcast_mode);
+
+    //radio auto-reconnect
+    static constexpr int kMaxReconnectAttempts=5;
+    static constexpr int kReconnectDelayMs=3000;
+    QTimer* m_reconnectTimer;
+    int m_reconnectAttempts=0;
+    void scheduleRadioReconnect();
+    void resetRadioReconnect();
+    void setRadioReconnectingState(bool reconnecting);
 };
 
 #endif // AUDIOPLAYER_H
