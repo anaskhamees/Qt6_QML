@@ -386,69 +386,86 @@ Window {
                 visible: mediaPlayer.isRadioMode
             }
         }
-        //audio src+ media buttons+volume
-        RowLayout{
+        // Bottom row in three groups: sources on the left, playback in the middle,
+        // volume on the right. The groups are anchored, not chained, so the
+        // row can never grow wider than the window.
+        Item{
             id:controlBtnsId
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignHCenter
-            spacing: root.dp(25)
+            Layout.leftMargin: root.dp(20)
+            Layout.rightMargin: root.dp(20)
+            Layout.preferredHeight: root.buttonSize
+            // playback buttons sit a little left of centre, leaving the
+            // volume slider more room (the source buttons need less)
+            readonly property real transportShift: root.dp(40)
+            // empty space between the playback buttons and the mute icon
+            readonly property real volumeGap: root.dp(40)
+            // free space right of the playback buttons, minus that gap
+            readonly property real volumeWidth:
+                (width - transportRow.width) / 2 + transportShift - volumeGap
 
             //audio sources
-            IconButton {
-                id: folderSelector
-                Layout.leftMargin: root.dp(20)
-                source: "icons/folder.svg"
-                onClicked: folderDialogId.open()
-            }
-            IconButton {
-                id: radioSrcId
-                source: "icons/radio.svg"
-                onClicked: stationPopup_id.open()
-            }
-            IconButton {
-                id: podcastSrcId
-                source: "icons/podcast.svg"
-                onClicked: podcastPopup_id.open()
+            RowLayout{
+                id: sourceRow
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: root.dp(16)
+                IconButton {
+                    id: folderSelector
+                    source: "icons/folder.svg"
+                    onClicked: folderDialogId.open()
+                }
+                IconButton {
+                    id: radioSrcId
+                    source: "icons/radio.svg"
+                    onClicked: stationPopup_id.open()
+                }
+                IconButton {
+                    id: podcastSrcId
+                    source: "icons/podcast.svg"
+                    onClicked: podcastPopup_id.open()
+                }
             }
 
-            //just spacer
-            Item {
-                id: spacer1
-                implicitWidth: root.dp(20)
+            //media controls
+            RowLayout{
+                id: transportRow
+                anchors.centerIn: parent
+                anchors.horizontalCenterOffset: -controlBtnsId.transportShift
+                spacing: root.dp(12)
+                IconButton {
+                    id: prevBtnId
+                    source: "icons/prev.svg"
+                    enabled: mediaPlayer.canGoPrevious
+                    onClicked: mediaPlayer.previous()
+                }
+                IconButton {
+                    id: playPauseBtnId
+                    source: mediaPlayer.playing ?
+                              "icons/pause.svg"
+                            : "icons/play.svg"
+                    onClicked: mediaPlayer.playPause()
+                }
+                IconButton {
+                    id: stopBtnId
+                    source: "icons/stop.svg"
+                    onClicked: mediaPlayer.stop()
+                }
+                IconButton {
+                    id: nextBtnId
+                    source: "icons/next.svg"
+                    enabled: mediaPlayer.canGoNext
+                    onClicked: mediaPlayer.next()
+                }
             }
-            IconButton {
-                id: prevBtnId
-                source: "icons/prev.svg"
-                enabled: mediaPlayer.canGoPrevious
-                onClicked: mediaPlayer.previous()
-            }
-            IconButton {
-                id: playPauseBtnId
-                source: mediaPlayer.playing ?
-                          "icons/pause.svg"
-                        : "icons/play.svg"
-                onClicked: mediaPlayer.playPause()
-            }
-            IconButton {
-                id: stopBtnId
-                source: "icons/stop.svg"
-                onClicked: mediaPlayer.stop()
-            }
-            IconButton {
-                id: nextBtnId
-                source: "icons/next.svg"
-                enabled: mediaPlayer.canGoNext
-                onClicked: mediaPlayer.next()
-            }
-            Item {
-                id: spacer2
-                implicitWidth: root.dp(20)
-            }
+
+            //mute + volume: takes the free space on the right, up to a limit
             RowLayout{
                 id:volumeControlId
-                Layout.fillWidth: true
-                Layout.leftMargin: root.dp(10)
-                Layout.rightMargin: root.dp(10)
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(controlBtnsId.volumeWidth, root.dp(360))
+                spacing: root.dp(8)
 
                 IconButton {
                     id: muteBtnId
@@ -462,8 +479,6 @@ Window {
                 Slider{
                     id:volumeBar
                     Layout.fillWidth: true
-                    Layout.minimumWidth: root.dp(100)
-                    Layout.maximumWidth: root.dp(400)
                     from:0
                     to:1
                     value:mediaPlayer.volume
@@ -473,6 +488,8 @@ Window {
                 }
                 Text {
                     id: volumeLevelId
+                    // fixed width, so the slider does not jump between 5 % and 100 %
+                    Layout.preferredWidth: root.dp(44)   // room for "100 %"
                     text: Math.round(mediaPlayer.volume *100) +" %"
                     font.pixelSize: root.dp(14)
                     color: "white"
