@@ -14,6 +14,7 @@ Each step adds one feature on top of the previous one, so you can build the app 
 | Auto-reconnect for dropped streams | `QTimer`, media status handling |
 | Podcasts from RSS feeds | `QNetworkAccessManager`, `QXmlStreamReader` |
 | Error banner | `Connections`, `Timer` |
+| Splitting the UI into files | `required property`, signals, singletons |
 
 ---
 
@@ -42,11 +43,25 @@ cmake --build build -j
 19.Media_Radio_Player/
 ├── CMakeLists.txt        build script, QML module, icons
 ├── main.cpp              starts the QML engine
-├── Main.qml              the whole UI
+├── Main.qml              the window: creates the backends, puts the pieces together
+├── qml/
+│   ├── Theme.qml             singleton: scale factor, sizes, colours, icon paths
+│   ├── IconButton.qml        clickable SVG icon
+│   ├── NowPlaying.qml        app icon + title / author / genre
+│   ├── ProgressRow.qml       elapsed time, seek slider, remaining time or LIVE
+│   ├── ControlBar.qml        bottom row: places the three groups below
+│   ├── SourceButtons.qml     folder, radio, podcast buttons
+│   ├── TransportControls.qml Prev, Play/Pause, Stop, Next
+│   ├── VolumeControl.qml     mute, volume slider, percentage
+│   ├── StationPopup.qml      radio picker with category tabs
+│   ├── PodcastPopup.qml      podcast list, then episode list
+│   └── ErrorBanner.qml       red banner with auto-hide timer
 ├── audioplayer.h/.cpp    playback: local files, radio, podcast episodes
 ├── podcastmanager.h/.cpp downloads RSS feeds and lists episodes
 └── icons/*.svg           UI icons
 ```
+
+Steps 1–13 build the whole UI in `Main.qml`, which is the quickest way to get something on screen. Step 14 then splits it into the files above.
 
 The C++ side is split by responsibility:
 
@@ -334,6 +349,8 @@ Use it with a path relative to `Main.qml`; the icons live in the same QML module
 IconButton { source: "icons/play.svg"; onClicked: mediaPlayer.playPause() }
 ```
 
+> Step 14 moves `IconButton` into its own file, `qml/IconButton.qml`.
+
 ---
 
 ## Step 8 — A UI that scales with the window
@@ -362,6 +379,8 @@ RowLayout { spacing: root.dp(25) }
 ```
 
 `Math.min` of both directions keeps everything inside the window, whether it is resized wide or tall.
+
+> Step 14 moves the scale factor and `dp()` into a shared `Theme` singleton, so every file can use `Theme.dp(20)`.
 
 ---
 
@@ -687,6 +706,129 @@ Popup {
 
 ---
 
+## Step 14 — Split the UI into components
+
+By now `Main.qml` holds the window, two popups, three rows of controls and the error banner: about 550 lines. Each piece moves to its own file in `qml/`, and `Main.qml` becomes a short table of contents:
+
+```qml
+Window {
+    AudioPlayer    { id: mediaPlayer }
+    PodcastManager { id: podcastManager }
+
+    ColumnLayout {
+        NowPlaying  { player: mediaPlayer }
+        ProgressRow { player: mediaPlayer }
+        ControlBar  {
+            player: mediaPlayer
+            onOpenFolder:   folderDialog.open()
+            onOpenRadio:    stationPopup.open()
+            onOpenPodcasts: podcastPopup.open()
+        }
+    }
+    StationPopup { id: stationPopup; player: mediaPlayer }
+    PodcastPopup { id: podcastPopup; player: mediaPlayer; podcasts: podcastManager }
+    ErrorBanner  { id: errorBanner }
+}
+```
+
+Four rules keep the pieces independent.
+
+### 14.1 Pass the backends in
+
+A component must not reach for `mediaPlayer`, an id that only exists in `Main.qml`. It declares what it needs instead:
+
+```qml
+// qml/TransportControls.qml
+RowLayout {
+    id: transport
+    required property AudioPlayer player
+
+    IconButton {
+        source: Theme.icon(transport.player.playing ? "pause" : "play")
+        onClicked: transport.player.playPause()
+    }
+    ...
+}
+```
+
+`required` means QML refuses to create the component without it, and qmllint can check every use of `player` against the `AudioPlayer` type.
+
+### 14.2 Signals up, properties down
+
+Data flows **down** as properties (`player`). Requests flow **up** as signals. `SourceButtons` does not open the radio popup, because it doesn't own it. It only asks:
+
+```qml
+// qml/SourceButtons.qml
+RowLayout {
+    id: sources
+    signal openRadio()
+    IconButton { source: Theme.icon("radio"); onClicked: sources.openRadio() }
+}
+```
+
+`ControlBar` passes the signal on, and `Main.qml`, which owns the popups, decides what happens: `onOpenRadio: stationPopup.open()`.
+
+### 14.3 A singleton for shared values
+
+Sizes and colours are needed everywhere. Passing them into every file would be noisy, so they live in one shared object:
+
+```qml
+// qml/Theme.qml
+pragma Singleton
+import QtQuick
+
+QtObject {
+    property real scaleFactor: 1
+    function dp(value) { return Math.round(value * scaleFactor) }
+    function icon(name) { return Qt.resolvedUrl("../icons/" + name + ".svg") }
+
+    readonly property real buttonSize: dp(48)
+    readonly property color background: "#0f172a"
+    ...
+}
+```
+
+Mark it as a singleton in CMake, **before** `qt_add_qml_module`:
+
+```cmake
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+```
+
+`Main.qml` keeps the scale factor in sync with the window:
+
+```qml
+Binding {
+    target: Theme
+    property: "scaleFactor"
+    value: Math.min(root.width / 800, root.height / 480)
+}
+```
+
+### 14.4 Build icon paths in one place
+
+A relative path such as `"icons/play.svg"` is resolved from **the file that uses it**. From `qml/TransportControls.qml` it would point to `qml/icons/play.svg`, which does not exist. `Theme.icon("play")` uses `Qt.resolvedUrl`, which resolves relative to `Theme.qml` itself, so it works from any file.
+
+### Registering the files
+
+Every file goes under `QML_FILES`. A file's name is its type name, so `qml/ControlBar.qml` is used as `ControlBar { }`:
+
+```cmake
+qt_add_qml_module(appaudio_player_live
+    URI audio_player_live
+    QML_FILES
+        Main.qml
+        qml/Theme.qml
+        qml/IconButton.qml
+        qml/ControlBar.qml
+        ...
+```
+
+Files in `qml/` add `import audio_player_live` to see the C++ types (`AudioPlayer`, `PodcastManager`), `Theme` and each other.
+
+> **Check that nothing changed:** take screenshots at a few window sizes before and after a refactor like this, and compare them. For this split, every screenshot came out byte-for-byte identical.
+
+---
+
 ## Adding your own stations and podcasts
 
 **Radio station:** add one entry to `m_radioStations` in `audioplayer.cpp`. A new `category` value automatically gets its own tab.
@@ -742,7 +884,7 @@ Lint the QML with:
 cmake --build build --target all_qmllint
 ```
 
-> Add `pragma ComponentBehavior: Bound` at the top of `Main.qml` and declare delegate data as `required property`. qmllint then checks that delegates use only the data they declare.
+> Add `pragma ComponentBehavior: Bound` at the top of each QML file that has delegates, and declare delegate data as `required property`. qmllint then checks that delegates use only the data they declare.
 
 ---
 

@@ -15,10 +15,24 @@ qt_add_executable(appaudio_player_live
 # build: adding or deleting an icon needs no CMake edit.
 file(GLOB ICON_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} icons/*.svg)
 
+# Theme.qml is a singleton: one shared instance, used as Theme.dp(...)
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(appaudio_player_live
     URI audio_player_live
     QML_FILES
         Main.qml
+        qml/Theme.qml
+        qml/IconButton.qml
+        qml/NowPlaying.qml
+        qml/ProgressRow.qml
+        qml/ControlBar.qml
+        qml/SourceButtons.qml
+        qml/TransportControls.qml
+        qml/VolumeControl.qml
+        qml/StationPopup.qml
+        qml/PodcastPopup.qml
+        qml/ErrorBanner.qml
     SOURCES
         audioplayer.h audioplayer.cpp
         podcastmanager.h podcastmanager.cpp
