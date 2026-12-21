@@ -14,6 +14,12 @@ QtObject {
     // full path here once.
     function icon(name) { return Qt.resolvedUrl("../icons/" + name + ".svg") }
 
+    // Right-align text that contains Arabic, left-align the rest.
+    // Use it on a title AND its subtitle so both lines line up on the same side.
+    function alignFor(text) {
+        return /[\u0600-\u06FF]/.test(text) ? Text.AlignRight : Text.AlignLeft
+    }
+
     // sizes
     readonly property real iconSize:     dp(160)
     readonly property real buttonSize:   dp(48)

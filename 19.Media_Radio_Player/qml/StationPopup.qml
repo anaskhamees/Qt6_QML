@@ -47,6 +47,7 @@ Popup {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            ScrollIndicator.vertical: ScrollIndicator {}
             model: popup.player.stationsInCategory(
                        popup.player.radioCategories[categoryTabs.currentIndex] ?? "")
             delegate: ItemDelegate {

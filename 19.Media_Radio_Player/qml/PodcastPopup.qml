@@ -62,6 +62,7 @@ Popup {
             visible: !popup.showingEpisodes
             clip: true
             model: popup.podcasts.podcasts
+            ScrollIndicator.vertical: ScrollIndicator {}
             delegate: ItemDelegate {
                 id: podcastDelegate
                 required property var modelData
@@ -74,6 +75,7 @@ Popup {
                     Label {
                         Layout.fillWidth: true
                         text: podcastDelegate.modelData.name
+                        horizontalAlignment: Theme.alignFor(podcastDelegate.modelData.name)
                         font.pixelSize: Theme.listFontSize
                         elide: Text.ElideRight
                     }
@@ -81,6 +83,8 @@ Popup {
                         Layout.fillWidth: true
                         text: podcastDelegate.modelData.category
                               + "  ·  " + podcastDelegate.modelData.author
+                        // same side as the name: Arabic names right, English left
+                        horizontalAlignment: Theme.alignFor(podcastDelegate.modelData.name)
                         font.pixelSize: Theme.listFontSize * 0.8
                         opacity: 0.7
                         elide: Text.ElideRight
@@ -97,6 +101,7 @@ Popup {
             visible: popup.showingEpisodes
             clip: true
             model: popup.podcasts.episodes
+            ScrollIndicator.vertical: ScrollIndicator {}
             delegate: ItemDelegate {
                 id: episodeDelegate
                 required property var modelData
@@ -111,6 +116,7 @@ Popup {
                     spacing: Theme.dp(2)
                     Label {
                         Layout.fillWidth: true
+                        horizontalAlignment: Theme.alignFor(episodeDelegate.modelData.title)
                         text: (episodeDelegate.isPlaying ? "● " : "")
                               + episodeDelegate.modelData.title
                         font.pixelSize: Theme.listFontSize
@@ -123,6 +129,7 @@ Popup {
                         text: [episodeDelegate.modelData.date,
                                episodeDelegate.modelData.duration]
                               .filter(t => t).join("  ·  ")
+                        horizontalAlignment: Theme.alignFor(episodeDelegate.modelData.title)
                         font.pixelSize: Theme.listFontSize * 0.8
                         opacity: 0.7
                     }
