@@ -24,6 +24,13 @@ AudioPlayer::AudioPlayer(QObject *parent): QObject{parent}
     connect(m_audioOutput,&QAudioOutput::volumeChanged,
             this,&AudioPlayer::volumeChanged);
 
+    // Next/Previous availability depends on the mode and the position in
+    // the current list: re-check it whenever one of those changes.
+    for(auto signal:{&AudioPlayer::radioModeChanged,&AudioPlayer::podcastModeChanged,
+                       &AudioPlayer::currentEpisodeChanged,&AudioPlayer::playlistChanged}){
+        connect(this,signal,this,&AudioPlayer::navigationChanged);
+    }
+
     //Radio auto-reconnect timer
     m_reconnectTimer=new QTimer(this);
     m_reconnectTimer->setSingleShot(true);
@@ -331,7 +338,7 @@ void AudioPlayer::loadFolder(const QString &folder_path)
         return;
     }
 
-    QStringList filters={"*.mp3","*.wav","*.m4a"};
+    QStringList filters={"*.mp3","*.wav","*.m4a","*.aac","*.ogg","*.opus","*.flac"};
     QFileInfoList filteredFiles=dir.entryInfoList(filters,QDir::Files);
 
     if(filteredFiles.isEmpty()){
@@ -577,6 +584,10 @@ QString AudioPlayer::getCurrentEpisodeTitle() const{
     return m_currentEpisodeTitle;
 }
 
+QString AudioPlayer::getCurrentEpisodeUrl() const{
+    return m_currentEpisodeUrl;
+}
+
 void AudioPlayer::playPodcastEpisode(const QVariantList &episodes,
                                      int episode_index,
                                      const QString &podcast_name){
@@ -602,11 +613,12 @@ void AudioPlayer::playPodcastEpisode(const QVariantList &episodes,
     m_currentEpisodeIndex=episode_index;
     m_currentPodcastName=podcast_name;
     m_currentEpisodeTitle=episode.value("title").toString();
+    m_currentEpisodeUrl=episode.value("url").toString();
     setPodcastMode(true);
     emit currentEpisodeChanged();
 
     clearMediaMetaData();
-    setSource(QUrl(episode.value("url").toString()));
+    setSource(QUrl(m_currentEpisodeUrl));
     m_mediaPlayer->play();
     qCInfo(mediaPlayer)<<"Playing episode"<<episode_index<<"of"<<podcast_name
                         <<":"<<m_currentEpisodeTitle;
@@ -652,6 +664,7 @@ void AudioPlayer::setPodcastMode(bool podcast_mode){
         m_currentEpisodeIndex=-1;
         m_currentPodcastName.clear();
         m_currentEpisodeTitle.clear();
+        m_currentEpisodeUrl.clear();
         emit currentEpisodeChanged();
     }
     emit podcastModeChanged();
@@ -665,4 +678,26 @@ QString AudioPlayer::localFileTitle() const{
         return QString();
     }
     return QFileInfo(m_playlist[m_currentPlaylistIndex]).completeBaseName();
+}
+
+// Local playlists and radio categories wrap around, so they can always move
+// while they have items. Podcast episodes stop at both ends of the list.
+bool AudioPlayer::canGoNext() const{
+    if(m_isRadioMode){
+        return !m_radioStations.isEmpty();
+    }
+    if(m_isPodcastMode){
+        return m_currentEpisodeIndex+1<m_podcastEpisodes.size();
+    }
+    return !m_playlist.isEmpty();
+}
+
+bool AudioPlayer::canGoPrevious() const{
+    if(m_isRadioMode){
+        return !m_radioStations.isEmpty();
+    }
+    if(m_isPodcastMode){
+        return m_currentEpisodeIndex>0;
+    }
+    return !m_playlist.isEmpty();
 }

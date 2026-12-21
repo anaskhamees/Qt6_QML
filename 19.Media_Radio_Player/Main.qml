@@ -25,6 +25,7 @@ Window {
     readonly property real iconSize    : dp(160)
     readonly property real buttonSize  : dp(48)
     readonly property real muteIconSize: dp(32)
+    readonly property real listFontSize: Math.max(dp(16), 12)
 
     // Clickable SVG icon. sourceSize follows the displayed size,
     // so the SVG is re-rendered sharp at every window size.
@@ -38,6 +39,7 @@ Window {
         sourceSize.height: size
         fillMode: Image.PreserveAspectFit
         scale: mouse.pressed ? 0.9 : 1.0
+        opacity: enabled ? 1.0 : 0.35   // disabled buttons are dimmed
         MouseArea {
             id: mouse
             anchors.fill: parent
@@ -58,13 +60,7 @@ Window {
         }
     }
 
-    PodcastManager{
-        //BackEnd Class: downloads podcast feeds (AudioPlayer plays them)
-        id: podcastManager
-    }
-
-    // Online picker: one tab per radio category (Quran, News, ...)
-    // plus a last "Podcasts" tab: podcast list -> episode list -> play.
+    // Station picker: one tab per radio category (Quran, News, ...).
     Popup{
         id:stationPopup_id
         modal: true
@@ -75,16 +71,8 @@ Window {
         Material.theme: Material.Dark
         Material.background: "#1e293b"
 
-        readonly property int podcastTabIndex: mediaPlayer.radioCategories.length
-        readonly property bool onPodcastTab: categoryTabs.currentIndex === podcastTabIndex
-        readonly property int listFontSize: Math.max(root.dp(16), 12)
-
-        // open on the tab of what is playing
+        // open on the tab of the station that is playing
         onAboutToShow: {
-            if (mediaPlayer.isPodcastMode) {
-                categoryTabs.currentIndex = podcastTabIndex
-                return
-            }
             const i = mediaPlayer.radioCategories.indexOf(mediaPlayer.currentRadioCategory)
             categoryTabs.currentIndex = i >= 0 ? i : 0
         }
@@ -101,138 +89,162 @@ Window {
                     delegate: TabButton{
                         required property string modelData
                         text: modelData
-                        font.pixelSize: stationPopup_id.listFontSize
+                        font.pixelSize: root.listFontSize
                     }
-                }
-                TabButton{
-                    text: qsTr("Podcasts")
-                    font.pixelSize: stationPopup_id.listFontSize
                 }
             }
 
-            StackLayout{
+            ListView{
+                id: stationList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                currentIndex: stationPopup_id.onPodcastTab ? 1 : 0
-
-                // ---- page 0: radio stations of the selected category ----
-                ListView{
-                    id: stationList
-                    clip: true
-                    model: stationPopup_id.onPodcastTab ? [] :
-                           mediaPlayer.stationsInCategory(
-                               mediaPlayer.radioCategories[categoryTabs.currentIndex] ?? "")
-                    delegate: ItemDelegate{
-                        required property var modelData
-                        readonly property bool isPlaying:
-                            mediaPlayer.isRadioMode &&
-                            mediaPlayer.currentRadioStationName === modelData.name
-                        width: ListView.view.width
-                        highlighted: isPlaying
-                        font.pixelSize: stationPopup_id.listFontSize
-                        text: (isPlaying ? "● " : "") + modelData.name
-                              + "  ·  " + modelData.country
-                        onClicked: {
-                            mediaPlayer.playRadioStation(modelData.index)
-                            stationPopup_id.close()
-                        }
+                clip: true
+                model: mediaPlayer.stationsInCategory(
+                           mediaPlayer.radioCategories[categoryTabs.currentIndex] ?? "")
+                delegate: ItemDelegate{
+                    required property var modelData
+                    readonly property bool isPlaying:
+                        mediaPlayer.isRadioMode &&
+                        mediaPlayer.currentRadioStationName === modelData.name
+                    width: ListView.view.width
+                    highlighted: isPlaying
+                    font.pixelSize: root.listFontSize
+                    text: (isPlaying ? "● " : "") + modelData.name
+                          + "  ·  " + modelData.country
+                    onClicked: {
+                        mediaPlayer.playRadioStation(modelData.index)
+                        stationPopup_id.close()
                     }
                 }
+            }
+        }
+    }
 
-                // ---- page 1: podcasts, then the episodes of one podcast ----
-                ColumnLayout{
-                    id: podcastPage
-                    spacing: 0
-                    readonly property bool showingEpisodes:
-                        podcastManager.currentPodcastIndex >= 0
+    PodcastManager{
+        //BackEnd Class: downloads podcast feeds (AudioPlayer plays them)
+        id: podcastManager
+    }
 
-                    // header with a back button while browsing episodes
-                    RowLayout{
-                        Layout.fillWidth: true
-                        visible: podcastPage.showingEpisodes
-                        ToolButton{
-                            text: "‹"
-                            font.pixelSize: stationPopup_id.listFontSize * 1.5
-                            onClicked: podcastManager.clearEpisodes()
+    // Podcast picker: podcast list -> episode list -> play.
+    Popup{
+        id: podcastPopup_id
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(Math.max(root.dp(480), 280), root.width - root.dp(20))
+        height: Math.min(Math.max(root.dp(400), 240), root.height - root.dp(20))
+        padding: 0
+        Material.theme: Material.Dark
+        Material.background: "#1e293b"
+
+        readonly property bool showingEpisodes: podcastManager.currentPodcastIndex >= 0
+
+        ColumnLayout{
+            anchors.fill: parent
+            spacing: 0
+
+            // header: title on the podcast list, back button on the episode list
+            RowLayout{
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.dp(48)
+                ToolButton{
+                    visible: podcastPopup_id.showingEpisodes
+                    text: "‹"
+                    font.pixelSize: root.listFontSize * 1.5
+                    onClicked: podcastManager.clearEpisodes()
+                }
+                Label{
+                    Layout.fillWidth: true
+                    Layout.leftMargin: podcastPopup_id.showingEpisodes ? 0 : root.dp(16)
+                    text: podcastPopup_id.showingEpisodes ?
+                              podcastManager.currentPodcastName : qsTr("Podcasts")
+                    font.bold: true
+                    font.pixelSize: root.listFontSize
+                    elide: Text.ElideRight
+                }
+                BusyIndicator{
+                    Layout.preferredWidth: root.dp(32)
+                    Layout.preferredHeight: root.dp(32)
+                    visible: podcastManager.loading
+                    running: visible
+                }
+            }
+
+            // list of podcasts: name on top, category and publisher below
+            ListView{
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: !podcastPopup_id.showingEpisodes
+                clip: true
+                model: podcastManager.podcasts
+                delegate: ItemDelegate{
+                    id: podcastDelegate
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    highlighted: mediaPlayer.isPodcastMode &&
+                                 mediaPlayer.currentPodcastName === modelData.name
+                    contentItem: ColumnLayout{
+                        spacing: root.dp(2)
+                        Label{
+                            Layout.fillWidth: true
+                            text: podcastDelegate.modelData.name
+                            font.pixelSize: root.listFontSize
+                            elide: Text.ElideRight
                         }
                         Label{
                             Layout.fillWidth: true
-                            text: podcastManager.currentPodcastName
-                            font.bold: true
-                            font.pixelSize: stationPopup_id.listFontSize
+                            text: podcastDelegate.modelData.category
+                                  + "  ·  " + podcastDelegate.modelData.author
+                            font.pixelSize: root.listFontSize * 0.8
+                            opacity: 0.7
                             elide: Text.ElideRight
                         }
-                        BusyIndicator{
-                            Layout.preferredWidth: root.dp(32)
-                            Layout.preferredHeight: root.dp(32)
-                            visible: podcastManager.loading
-                            running: visible
+                    }
+                    onClicked: podcastManager.loadEpisodes(index)
+                }
+            }
+
+            // episodes of the selected podcast, newest first
+            ListView{
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                visible: podcastPopup_id.showingEpisodes
+                clip: true
+                model: podcastManager.episodes
+                delegate: ItemDelegate{
+                    id: episodeDelegate
+                    required property var modelData
+                    required property int index
+                    readonly property bool isPlaying:
+                        mediaPlayer.isPodcastMode &&
+                        mediaPlayer.currentEpisodeUrl === modelData.url
+                    width: ListView.view.width
+                    highlighted: isPlaying
+                    contentItem: ColumnLayout{
+                        spacing: root.dp(2)
+                        Label{
+                            Layout.fillWidth: true
+                            text: (episodeDelegate.isPlaying ? "● " : "")
+                                  + episodeDelegate.modelData.title
+                            font.pixelSize: root.listFontSize
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                        }
+                        Label{
+                            Layout.fillWidth: true
+                            text: [episodeDelegate.modelData.date,
+                                   episodeDelegate.modelData.duration]
+                                  .filter(t => t).join("  ·  ")
+                            font.pixelSize: root.listFontSize * 0.8
+                            opacity: 0.7
                         }
                     }
-
-                    // list of podcasts
-                    ListView{
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: !podcastPage.showingEpisodes
-                        clip: true
-                        model: podcastManager.podcasts
-                        delegate: ItemDelegate{
-                            required property var modelData
-                            required property int index
-                            width: ListView.view.width
-                            highlighted: mediaPlayer.isPodcastMode &&
-                                         mediaPlayer.currentPodcastName === modelData.name
-                            font.pixelSize: stationPopup_id.listFontSize
-                            text: modelData.category + "   " + modelData.name
-                                  + "  ·  " + modelData.author
-                            onClicked: podcastManager.loadEpisodes(index)
-                        }
-                    }
-
-                    // episodes of the selected podcast, newest first
-                    ListView{
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: podcastPage.showingEpisodes
-                        clip: true
-                        model: podcastManager.episodes
-                        delegate: ItemDelegate{
-                            id: episodeDelegate
-                            required property var modelData
-                            required property int index
-                            readonly property bool isPlaying:
-                                mediaPlayer.isPodcastMode &&
-                                mediaPlayer.currentEpisodeTitle === modelData.title
-                            width: ListView.view.width
-                            highlighted: isPlaying
-                            contentItem: ColumnLayout{
-                                spacing: root.dp(2)
-                                Label{
-                                    Layout.fillWidth: true
-                                    text: (episodeDelegate.isPlaying ? "● " : "")
-                                          + episodeDelegate.modelData.title
-                                    font.pixelSize: stationPopup_id.listFontSize
-                                    wrapMode: Text.Wrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                }
-                                Label{
-                                    Layout.fillWidth: true
-                                    text: [episodeDelegate.modelData.date,
-                                           episodeDelegate.modelData.duration]
-                                          .filter(t => t).join("  ·  ")
-                                    font.pixelSize: stationPopup_id.listFontSize * 0.8
-                                    opacity: 0.7
-                                }
-                            }
-                            onClicked: {
-                                mediaPlayer.playPodcastEpisode(podcastManager.episodes,
-                                                               index,
-                                                               podcastManager.currentPodcastName)
-                                stationPopup_id.close()
-                            }
-                        }
+                    onClicked: {
+                        mediaPlayer.playPodcastEpisode(podcastManager.episodes,
+                                                       index,
+                                                       podcastManager.currentPodcastName)
+                        podcastPopup_id.close()
                     }
                 }
             }
@@ -393,6 +405,11 @@ Window {
                 source: "icons/radio.svg"
                 onClicked: stationPopup_id.open()
             }
+            IconButton {
+                id: podcastSrcId
+                source: "icons/podcast.svg"
+                onClicked: podcastPopup_id.open()
+            }
 
             //just spacer
             Item {
@@ -402,6 +419,7 @@ Window {
             IconButton {
                 id: prevBtnId
                 source: "icons/prev.svg"
+                enabled: mediaPlayer.canGoPrevious
                 onClicked: mediaPlayer.previous()
             }
             IconButton {
@@ -419,6 +437,7 @@ Window {
             IconButton {
                 id: nextBtnId
                 source: "icons/next.svg"
+                enabled: mediaPlayer.canGoNext
                 onClicked: mediaPlayer.next()
             }
             Item {

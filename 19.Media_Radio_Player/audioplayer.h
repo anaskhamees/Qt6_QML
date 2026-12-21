@@ -55,6 +55,12 @@ class AudioPlayer : public QObject
                 getCurrentPodcastName NOTIFY currentEpisodeChanged)
     Q_PROPERTY(QString currentEpisodeTitle READ
                 getCurrentEpisodeTitle NOTIFY currentEpisodeChanged)
+    // unique per episode (titles can repeat): used to highlight it in lists
+    Q_PROPERTY(QString currentEpisodeUrl READ
+                getCurrentEpisodeUrl NOTIFY currentEpisodeChanged)
+    // whether next()/previous() can move anywhere (QML dims the buttons if not)
+    Q_PROPERTY(bool canGoNext READ canGoNext NOTIFY navigationChanged)
+    Q_PROPERTY(bool canGoPrevious READ canGoPrevious NOTIFY navigationChanged)
     Q_PROPERTY(bool radioReconnecting READ
                 getRadioReconnectingState NOTIFY radioReconnectingStateChanged)
 
@@ -93,6 +99,10 @@ public:
     bool getPodcastMode() const;
     QString getCurrentPodcastName() const;
     QString getCurrentEpisodeTitle() const;
+    QString getCurrentEpisodeUrl() const;
+    //navigation
+    bool canGoNext() const;
+    bool canGoPrevious() const;
 /*=============== Setters ===============*/
     void setPosition(qint64 position_ms);
     void setMuteState(bool mute_state);
@@ -138,6 +148,7 @@ signals:
     void currentRadioCategoryChanged();
     void podcastModeChanged();
     void currentEpisodeChanged();
+    void navigationChanged();
 private:
     QMediaPlayer* m_mediaPlayer;
     QAudioOutput* m_audioOutput;
@@ -164,6 +175,7 @@ private:
     int m_currentEpisodeIndex=-1;
     QString m_currentPodcastName;
     QString m_currentEpisodeTitle;
+    QString m_currentEpisodeUrl;
 
     void setSource(const QUrl &audioSource);
     QString localFileTitle() const;

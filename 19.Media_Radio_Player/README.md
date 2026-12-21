@@ -170,7 +170,8 @@ void AudioPlayer::loadFolder(const QString &folder_path)
     QDir dir(QUrl(folder_path).toLocalFile());
     if (!dir.exists()) { /* report an error, return */ }
 
-    const QFileInfoList files = dir.entryInfoList({"*.mp3", "*.wav", "*.m4a"}, QDir::Files);
+    const QFileInfoList files = dir.entryInfoList(
+        {"*.mp3", "*.wav", "*.m4a", "*.aac", "*.ogg", "*.opus", "*.flac"}, QDir::Files);
     if (files.isEmpty()) { /* report an error, return */ }
 
     // Switch modes only now that the folder is known to be valid.
@@ -431,7 +432,6 @@ TabBar {
         model: mediaPlayer.radioCategories
         delegate: TabButton { required property string modelData; text: modelData }
     }
-    TabButton { text: qsTr("Podcasts") }   // last tab, see Step 13
 }
 
 ListView {
@@ -595,33 +595,95 @@ Podcast mode behaves differently from the other two modes:
 | At the end | next track (wraps) | reconnect | stop |
 | Next / Previous | next / previous file | station in same category | older / newer episode (no wrap) |
 
-### 13.3 The Podcasts tab
+### 13.3 Next and Previous buttons that know the limits
 
-The last tab of the picker shows the podcast list. Clicking a podcast loads its episodes, with a ‹ back button and a `BusyIndicator`:
+Local playlists and radio categories wrap around, but episodes stop at both ends of the list. Instead of a button that silently does nothing, the backend says whether a move is possible:
+
+```cpp
+Q_PROPERTY(bool canGoNext     READ canGoNext     NOTIFY navigationChanged)
+Q_PROPERTY(bool canGoPrevious READ canGoPrevious NOTIFY navigationChanged)
+
+bool AudioPlayer::canGoNext() const
+{
+    if (m_isRadioMode)   return !m_radioStations.isEmpty();
+    if (m_isPodcastMode) return m_currentEpisodeIndex + 1 < m_podcastEpisodes.size();
+    return !m_playlist.isEmpty();
+}
+```
+
+The answer changes whenever the mode or the position changes, so `navigationChanged` is forwarded from those signals in the constructor:
+
+```cpp
+for (auto signal : {&AudioPlayer::radioModeChanged, &AudioPlayer::podcastModeChanged,
+                    &AudioPlayer::currentEpisodeChanged, &AudioPlayer::playlistChanged})
+    connect(this, signal, this, &AudioPlayer::navigationChanged);
+```
+
+In QML, a disabled `IconButton` is dimmed, and its `MouseArea` stops reacting because `enabled` is inherited:
 
 ```qml
-ListView {          // podcasts
-    visible: !podcastPage.showingEpisodes
-    model: podcastManager.podcasts
-    delegate: ItemDelegate {
-        required property var modelData
-        required property int index
-        text: modelData.category + "   " + modelData.name + "  ·  " + modelData.author
-        onClicked: podcastManager.loadEpisodes(index)
-    }
+component IconButton: Image {
+    ...
+    opacity: enabled ? 1.0 : 0.35
 }
 
-ListView {          // episodes of the chosen podcast
-    visible: podcastPage.showingEpisodes
-    model: podcastManager.episodes
-    delegate: ItemDelegate {
-        required property var modelData
-        required property int index
-        onClicked: mediaPlayer.playPodcastEpisode(podcastManager.episodes, index,
-                                                  podcastManager.currentPodcastName)
+IconButton { source: "icons/next.svg"; enabled: mediaPlayer.canGoNext; onClicked: mediaPlayer.next() }
+```
+
+### 13.4 A separate button and popup for podcasts
+
+Radio is live; podcasts are on-demand. They behave differently, so they get their own button (`icons/podcast.svg`, a microphone) and their own popup. The radio popup then only shows stations. Each popup does one job.
+
+```qml
+IconButton { source: "icons/radio.svg";   onClicked: stationPopup_id.open() }
+IconButton { source: "icons/podcast.svg"; onClicked: podcastPopup_id.open() }
+```
+
+The podcast popup shows the podcast list first. Clicking a podcast loads its episodes, with a ‹ back button and a `BusyIndicator` in the header:
+
+```qml
+Popup {
+    id: podcastPopup_id
+    readonly property bool showingEpisodes: podcastManager.currentPodcastIndex >= 0
+
+    ColumnLayout {
+        anchors.fill: parent
+        RowLayout {                        // header
+            ToolButton { visible: podcastPopup_id.showingEpisodes; text: "‹"
+                         onClicked: podcastManager.clearEpisodes() }
+            Label      { text: podcastPopup_id.showingEpisodes ?
+                                   podcastManager.currentPodcastName : qsTr("Podcasts") }
+            BusyIndicator { visible: podcastManager.loading; running: visible }
+        }
+        ListView {                         // podcasts
+            visible: !podcastPopup_id.showingEpisodes
+            model: podcastManager.podcasts
+            delegate: ItemDelegate {
+                required property var modelData
+                required property int index
+                onClicked: podcastManager.loadEpisodes(index)
+                // two lines: name, then "category · author"
+            }
+        }
+        ListView {                         // episodes of the chosen podcast
+            visible: podcastPopup_id.showingEpisodes
+            model: podcastManager.episodes
+            delegate: ItemDelegate {
+                required property var modelData
+                required property int index
+                highlighted: mediaPlayer.isPodcastMode &&
+                             mediaPlayer.currentEpisodeUrl === modelData.url
+                onClicked: mediaPlayer.playPodcastEpisode(podcastManager.episodes, index,
+                                                          podcastManager.currentPodcastName)
+            }
+        }
     }
 }
 ```
+
+> **Tip:** highlight the playing episode by its **URL**, not its title. Titles can repeat (daily news shows often reuse them); audio URLs are unique.
+
+> **Tip:** show the podcast name and its category on **separate lines**. Mixing Arabic and English in one line makes the text direction jump around.
 
 ---
 
